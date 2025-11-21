@@ -1,0 +1,17 @@
+{
+  "name": "marketpulse-ai-bot",
+  "version": "1.0.0",
+  "description": "MarketPulse AI – simple /today market summary bot",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.14.0",
+    "dotenv": "^16.4.0",
+    "node-cron": "^4.2.1",
+    "node-fetch": "^3.3.2",
+    "rss-parser": "^3.12.0"
+  }
+}
