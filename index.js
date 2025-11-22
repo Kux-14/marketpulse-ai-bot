@@ -211,16 +211,28 @@ client.once('ready', () => {
   console.log(`Logged in as ${client.user.tag}`);
 
   // 8:45 AM IST (Mon–Fri)
-  cron.schedule('45 8 * * 1-5', () => {
+  cron.schedule(
+  '45 8 * * 1-5',
+  () => {
     console.log('Running pre-market cron job...');
     sendPreMarketBrief();
-  });
+  },
+  {
+    timezone: 'Asia/Kolkata',
+  }
+);
 
-  // 3:45 PM IST (Mon–Fri)
-  cron.schedule('45 15 * * 1-5', () => {
+cron.schedule(
+  '45 15 * * 1-5',
+  () => {
     console.log('Running post-market cron job...');
     sendPostMarketBrief();
-  });
+  },
+  {
+    timezone: 'Asia/Kolkata',
+  }
+);
+
 });
 
 (async () => {
