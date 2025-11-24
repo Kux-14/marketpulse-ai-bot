@@ -10,6 +10,7 @@ const fetch = (url, options) =>
   import('node-fetch').then(({ default: fetch }) => fetch(url, options));
 const RSSParser = require('rss-parser');
 const cron = require('node-cron');
+const http = require('http');
 const parser = new RSSParser();
 
 // ---- ENV ----
@@ -43,6 +44,14 @@ const commands = [
   new SlashCommandBuilder()
     .setName('today')
     .setDescription("Get today's India market brief (news + sentiment)."),
+
+  new SlashCommandBuilder()
+    .setName('premarket-now')
+    .setDescription('Manually trigger the pre-market brief (admin use).'),
+
+  new SlashCommandBuilder()
+    .setName('postmarket-now')
+    .setDescription('Manually trigger the post-market brief (admin use).'),
 ].map((cmd) => cmd.toJSON());
 
 async function registerCommands() {
@@ -185,21 +194,37 @@ async function sendPostMarketBrief() {
 // ---- INTERACTIONS (SLASH COMMANDS) ----
 client.on('interactionCreate', async (interaction) => {
   if (!interaction.isChatInputCommand()) return;
-  if (interaction.commandName !== 'today') return;
 
   try {
-    await interaction.deferReply();
-    const summary = await buildTodaySummary();
-    await interaction.editReply(`**📈 Today’s Market Brief**\n\n${summary}`);
+    if (interaction.commandName === 'today') {
+      await interaction.deferReply();
+      const summary = await buildTodaySummary();
+      await interaction.editReply(`**📈 Today’s Market Brief**\n\n${summary}`);
+      return;
+    }
+
+    if (interaction.commandName === 'premarket-now') {
+      await interaction.deferReply({ ephemeral: true });
+      await sendPreMarketBrief();
+      await interaction.editReply('Triggered pre-market brief.');
+      return;
+    }
+
+    if (interaction.commandName === 'postmarket-now') {
+      await interaction.deferReply({ ephemeral: true });
+      await sendPostMarketBrief();
+      await interaction.editReply('Triggered post-market brief.');
+      return;
+    }
   } catch (err) {
-    console.error('Error in /today:', err);
+    console.error('Error in interaction handler:', err);
     if (interaction.deferred) {
       await interaction.editReply(
-        'Error while getting market brief. Try again later.',
+        'Error while processing that command. Try again later.',
       );
     } else {
       await interaction.reply({
-        content: 'Error while getting market brief. Try again later.',
+        content: 'Error while processing that command. Try again later.',
         ephemeral: true,
       });
     }
@@ -212,28 +237,40 @@ client.once('ready', () => {
 
   // 8:45 AM IST (Mon–Fri)
   cron.schedule(
-  '45 8 * * 1-5',
-  () => {
-    console.log('Running pre-market cron job...');
-    sendPreMarketBrief();
-  },
-  {
-    timezone: 'Asia/Kolkata',
-  }
-);
+    '45 8 * * 1-5',
+    () => {
+      console.log('Running pre-market cron job...');
+      sendPreMarketBrief();
+    },
+    {
+      timezone: 'Asia/Kolkata',
+    },
+  );
 
-cron.schedule(
-  '45 15 * * 1-5',
-  () => {
-    console.log('Running post-market cron job...');
-    sendPostMarketBrief();
-  },
-  {
-    timezone: 'Asia/Kolkata',
-  }
-);
+  // 3:45 PM IST (Mon–Fri)
+  cron.schedule(
+    '45 15 * * 1-5',
+    () => {
+      console.log('Running post-market cron job...');
+      sendPostMarketBrief();
+    },
+    {
+      timezone: 'Asia/Kolkata',
+    },
+  );
 
+  console.log('Cron jobs scheduled for 08:45 and 15:45 Asia/Kolkata.');
 });
+
+// Keep-alive HTTP server so Railway doesn't sleep the container
+http
+  .createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.end('OK');
+  })
+  .listen(process.env.PORT || 3000, () => {
+    console.log(`HTTP keep-alive server listening on port ${process.env.PORT || 3000}`);
+  });
 
 (async () => {
   await registerCommands();
